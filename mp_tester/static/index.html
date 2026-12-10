@@ -6,6 +6,12 @@
  .cols{display:flex;gap:12px} .col{flex:1;display:flex;flex-direction:column;min-width:0}
  textarea{flex:none;height:50vh;min-height:320px;box-sizing:border-box;width:100%;font:12px/1.4 Consolas,monospace;padding:8px;border:1px solid #bbb;border-radius:4px;white-space:pre;overflow:auto}
  button{padding:7px 18px;font-size:14px;cursor:pointer} input{padding:5px;width:110px}
+ h2{font-size:15px;margin:16px 0 6px}
+ #fares{max-height:50vh;overflow:auto;background:#fff;border:1px solid #bbb;border-radius:4px}
+ table{border-collapse:collapse;width:100%;font-size:13px}
+ th,td{border-bottom:1px solid #e3e3e3;padding:5px 8px;text-align:left;white-space:nowrap}
+ th{position:sticky;top:0;background:#2f3b52;color:#fff} td.num{text-align:right}
+ tr.grp td{border-top:2px solid #9aa5b8} #nores{padding:10px;color:#777}
  #msg{font-size:13px;color:#555} #msg.err{color:#c0262d}
 </style></head><body>
 <h1>MP Travelboard (Fare_MasterPricerTravelBoardSearch 13_3) 호출 테스트</h1>
@@ -18,18 +24,31 @@
  <div class="col"><b>요청 RQ</b><textarea id="rq" spellcheck="false"></textarea></div>
  <div class="col"><b>응답 RS</b><textarea id="rs" readonly spellcheck="false"></textarea></div>
 </div>
+<h2>운임검색결과 <span id="cnt" style="font-weight:normal;color:#666"></span></h2>
+<div id="fares"><div id="nores">호출 결과가 여기에 표시됩니다.</div></div>
 <script>
 const $=id=>document.getElementById(id);
 async function loadDefault(){const d=await (await fetch('/api/default')).json();$('oid').value=d.oid;$('rq').value=d.rq;}
 $('reset').onclick=loadDefault;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function renderFares(rows){
+  $('cnt').textContent=rows.length?`(${rows.length}건)`:'';
+  if(!rows.length){$('fares').innerHTML='<div id="nores">표시할 운임 결과가 없습니다.</div>';return;}
+  let h='<table><thead><tr><th>Stock항공사</th><th>출발도시 - 도착도시</th><th>출발일정</th><th>도착일정</th><th>BKG-CLS</th><th>편명</th><th>성인 판매가격</th></tr></thead><tbody>';
+  rows.forEach(r=>{r.legs.forEach((l,i)=>{
+    h+=`<tr class="${i?'':'grp'}">`+(i?'<td></td>':`<td>${esc(r.stock)}</td>`)+
+      `<td>${esc(l.route)}</td><td>${esc(l.dep)}</td><td>${esc(l.arr)}</td><td>${esc(l.cls)}</td><td>${esc(l.flights)}</td>`+
+      (i?'<td></td>':`<td class="num">${Number(r.price).toLocaleString()}</td>`)+'</tr>';});});
+  $('fares').innerHTML=h+'</tbody></table>';
+}
 $('call').onclick=async()=>{
-  const btn=$('call'),msg=$('msg');btn.disabled=true;msg.className='';msg.textContent='호출 중...';$('rs').value='';
+  const btn=$('call'),msg=$('msg');btn.disabled=true;msg.className='';msg.textContent='호출 중...';$('rs').value='';renderFares([]);
   const t=Date.now();
   try{
     const r=await (await fetch('/api/call',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({oid:$('oid').value.trim(),rq:$('rq').value})})).json();
     if(r.error){msg.className='err';msg.textContent=r.error;}
-    else{$('rs').value=r.rs;msg.textContent=`HTTP ${r.status} / ${((Date.now()-t)/1000).toFixed(1)}s`;if(r.status!==200)msg.className='err';}
+    else{$('rs').value=r.rs;renderFares(r.fares||[]);msg.textContent=`HTTP ${r.status} / ${((Date.now()-t)/1000).toFixed(1)}s`;if(r.status!==200)msg.className='err';}
   }catch(e){msg.className='err';msg.textContent='호출 실패: '+e;}
   btn.disabled=false;
 };

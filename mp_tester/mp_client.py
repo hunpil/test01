@@ -111,3 +111,77 @@ def call_mp(rq, oid, user, pwd_b64):
             sign_out(sid, seq + 1, tok)
         except Exception:
             pass
+
+
+def _fmt_dt(d, t):
+    """ddmmyy + hhmm -> 'YYYY-MM-DD HH:MM'"""
+    if not d or len(d) != 6:
+        return ""
+    s = f"20{d[4:6]}-{d[2:4]}-{d[0:2]}"
+    return f"{s} {t[:2]}:{t[2:4]}" if t and len(t) >= 4 else s
+
+
+def parse_fares(rs_xml):
+    """MP 응답에서 운임 검색결과 표용 행을 만든다.
+
+    반환: [{no, stock, price, legs:[{route, dep, arr, flights, cls}]}, ...]
+    한 추천(recommendation)에 항공편 조합(segmentFlightRef)이 여러 개면 조합마다 1건씩 낸다.
+    """
+    root = ET.fromstring(rs_xml)
+    kids = lambda e, n: [c for c in e if _local(c.tag) == n]
+    kid = lambda e, n: (kids(e, n) or [None])[0]
+    val = lambda e, n: (kid(e, n).text or "").strip() if kid(e, n) is not None else ""
+    body = next((c[0] for c in root if _local(c.tag) == "Body" and len(c)), None)
+    if body is None:
+        return []
+
+    # flightIndex: {segRef: {proposalRef: [flightInformation,...]}}
+    flights = {}
+    for fi in kids(body, "flightIndex"):
+        seg = val(kid(fi, "requestedSegmentRef"), "segRef") if kid(fi, "requestedSegmentRef") is not None else ""
+        for g in kids(fi, "groupOfFlights"):
+            pg = kid(g, "propFlightGrDetail")
+            ref = val(kid(pg, "flightProposal"), "ref") if pg is not None and kid(pg, "flightProposal") is not None else ""
+            flights.setdefault(seg, {})[ref] = [kid(fd, "flightInformation") for fd in kids(g, "flightDetails")]
+
+    def leg_info(infos, cls):
+        first, last = infos[0], infos[-1]
+        locs = lambda fi: [val(l, "locationId") for l in kids(fi, "location")]
+        route = [locs(infos[0])[0]] + [locs(fi)[1] for fi in infos]
+        pdt = lambda fi: kid(fi, "productDateTime")
+        arr_d = val(pdt(last), "dateOfArrival") or val(pdt(last), "dateOfDeparture")
+        nums = []
+        for fi in infos:
+            cid = kid(fi, "companyId")
+            nums.append(f"{val(cid, 'marketingCarrier')}{val(fi, 'flightOrtrainNumber')}")
+        return {"route": " - ".join(route),
+                "dep": _fmt_dt(val(pdt(first), "dateOfDeparture"), val(pdt(first), "timeOfDeparture")),
+                "arr": _fmt_dt(arr_d, val(pdt(last), "timeOfArrival")),
+                "flights": " / ".join(nums), "cls": cls}
+
+    rows = []
+    for rec in kids(body, "recommendation"):
+        n = next((x.text for x in rec.iter() if _local(x.tag) == "number"), "")
+        pfps = kids(rec, "paxFareProduct")
+        pfp = next((p for p in pfps if any(_local(x.tag) == "ptc" and (x.text or "") == "ADT" for x in p.iter())), pfps[0] if pfps else None)
+        stock, price, cls_by_seg = "", "", {}
+        if pfp is not None:
+            pd = kid(pfp, "paxFareDetail")
+            price = val(pd, "totalFareAmount") if pd is not None else ""
+            for c in (kids(pd, "codeShareDetails") if pd is not None else []):
+                if val(c, "transportStageQualifier") == "V":
+                    stock = val(c, "company")
+            for fd in kids(pfp, "fareDetails"):
+                seg = val(kid(fd, "segmentRef"), "segRef")
+                rbds = [x.text for x in fd.iter() if _local(x.tag) == "rbd" and x.text]
+                cls_by_seg[seg] = "/".join(rbds)
+        for sfr in kids(rec, "segmentFlightRef"):
+            refs = [val(r, "refNumber") for r in kids(sfr, "referencingDetail") if val(r, "refQualifier") == "S"]
+            legs = []
+            for i, ref in enumerate(refs, start=1):
+                infos = flights.get(str(i), {}).get(ref)
+                if infos:
+                    legs.append(leg_info(infos, cls_by_seg.get(str(i), "")))
+            if legs:
+                rows.append({"no": n, "stock": stock, "price": price, "legs": legs})
+    return rows
