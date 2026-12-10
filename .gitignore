@@ -1,0 +1,6 @@
+# 운영 계정/대용량 SoapUI 프로젝트 및 호출 결과는 커밋하지 않는다
+웹서비스자료/
+output/
+scripts/
+__pycache__/
+*.pyc
