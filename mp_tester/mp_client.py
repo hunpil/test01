@@ -26,7 +26,7 @@ def session_xml(sid="", seq="", tok=""):
             f"<wbs:SecurityToken>{tok}</wbs:SecurityToken></wbs:Session>")
 
 
-def build_default_rq(dep="250227", ret="270227", org="SEL", dst="OSA", adt=1, cabin="Y", max_rec=20):
+def build_default_rq(dep="250227", ret="270227", org="SEL", dst="OSA", adt=1, cabin="Y", max_rec=250):
     """기본 샘플 RQ. 날짜 형식 ddmmyy."""
     def itin(n, o, d, dt):
         return (f"<itinerary><requestedSegmentRef><segRef>{n}</segRef></requestedSegmentRef>"
