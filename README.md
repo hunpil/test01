@@ -9,6 +9,8 @@ AMADEUS_PWD_B64=<Base64 비밀번호> python mp_tester/server.py
 ```
 - 의존성 없음 (Python 3 표준 라이브러리). 선택: `AMADEUS_USER`(기본 WSTOPIBE), `AMADEUS_ENDPOINT`.
 - 비밀번호는 서버 환경변수로만 사용하며 브라우저/로그/저장소에 노출되지 않는다.
+# $env:AMADEUS_PWD_B64="UUMkVzV5VS1BZWFH"; python mp_tester/server.py
+
 
 ## 사용법
 - RQ 기본값: OID SELK13800, 왕복, SEL→OSA, 2027.2.25 출발 / 2027.2.27 귀국, 성인 1, Y 클래스. RQ는 자유롭게 수정 가능.

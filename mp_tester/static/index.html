@@ -34,6 +34,44 @@
  .det{font-size:12.5px;padding:2px 0 10px} .det table{border-collapse:collapse;width:100%;margin:4px 0 10px}
  .det th,.det td{border-bottom:1px solid #eee;padding:4px 8px;text-align:left;white-space:nowrap} .det th{background:#f3f5f9;color:#555;font-weight:600}
  .det h4{margin:8px 0 2px;font-size:13px}
+ .tabs{display:flex;gap:6px;margin:0 0 12px}
+ .tab{padding:8px 18px;border:1px solid #cfd4de;background:#fff;border-radius:20px;font-size:14px;cursor:pointer;color:#555}
+ .tab.on{background:#4a86ff;border-color:#4a86ff;color:#fff;font-weight:700}
+ #fares2{max-width:1100px}
+ .o2h{display:flex;justify-content:space-between;align-items:baseline;margin:2px 4px 10px;font-size:17px;font-weight:700}
+ .o2h small{font-weight:400;color:#777;font-size:13px}
+ .c2{position:relative;background:#fff;border:1px solid #e1e3e8;border-radius:16px;margin-bottom:14px;padding:30px 18px 16px 24px}
+ .c2.nb{padding-top:16px}
+ .badge{position:absolute;left:-1px;top:-1px;display:flex;font-size:12px;font-weight:700}
+ .badge span{padding:4px 10px;background:#4a86ff;color:#fff;border-radius:14px 0 12px 0}
+ .badge span.w{background:#fdeceb;color:#d93025;border-radius:0 0 12px 0;margin-left:-6px;padding-left:16px}
+ .c2in{display:flex;align-items:center;gap:14px}
+ .al{width:150px;flex:none;display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600}
+ .al .dot{width:22px;height:22px;border-radius:6px;color:#fff;font-size:10px;display:flex;align-items:center;justify-content:center;flex:none}
+ .tm{text-align:center;width:64px;flex:none} .tm b{display:block;font-size:22px;font-weight:800;line-height:1.2} .tm span{font-size:13px;color:#666}
+ .ln{flex:1;min-width:90px;text-align:center;font-size:13px;color:#777;position:relative;padding-top:6px}
+ .ln:before{content:"";display:block;height:2px;background:#ddd;margin:0 6px 4px;border-radius:2px}
+ .ln.sp{padding-top:0} .ln.sp:before{display:none}
+ .stp{width:78px;flex:none;font-size:13px;color:#555;text-align:center} .stp b{display:block;font-size:14px;color:#222}
+ .pr{width:190px;flex:none;text-align:right;border-left:1px solid #e7e9ee;padding-left:16px;font-size:13px;color:#666}
+ .pr b{display:block;font-size:24px;font-weight:800;color:#111}
+ .pr .hint{font-size:12px;color:#888;margin-top:4px}
+ .sel{flex:none;width:96px;text-align:center}
+ .sel button{width:100%;padding:12px 0;border:0;border-radius:8px;background:#4a86ff;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+ .sel button:hover{background:#2f6fee} .sel .left{display:block;margin-top:5px;font-size:13px;color:#e03131;font-weight:600}
+ .two{display:flex;gap:22px;align-items:flex-start}
+ .lcol{width:300px;flex:none} .rcol{flex:1;min-width:0}
+ .lh{font-size:17px;font-weight:700;margin:0 4px 10px} .lh small{font-weight:400;color:#888;font-size:13px;margin-left:6px}
+ .mini{display:block;width:100%;text-align:left;background:#fff;border:1px solid #e1e3e8;border-top:0;padding:12px 14px;cursor:pointer;font-size:14px;color:#555;line-height:1.55}
+ .mini:first-of-type{border-top:1px solid #e1e3e8;border-radius:10px 10px 0 0} .mini:last-child{border-radius:0 0 10px 10px}
+ .mini.on{background:#eaf2ff;border-color:#9bbcff;border-top:1px solid #9bbcff}
+ .mini b{font-size:18px;color:#111}
+ .rh{font-size:17px;font-weight:700;margin:0 4px 10px} .rh em{font-style:normal;color:#4a86ff} .rh small{font-weight:400;color:#888;font-size:13px;margin-left:6px}
+ .reset{border:0;background:none;color:#4a86ff;cursor:pointer;font-size:13px;padding:0 0 0 10px}
+ .rcol .al{width:110px;font-size:14px}.rcol .pr{width:150px;padding-left:10px}.rcol .pr b{font-size:21px}.rcol .ln{min-width:40px}.rcol .tm{width:56px}.rcol .c2in{gap:10px}.rcol .sel{width:84px}
+ .done{margin-top:6px;padding:14px 18px;background:#eef6ee;border:1px solid #b7dfb9;border-radius:12px;font-size:14px;line-height:1.7}
+ .done b{font-size:18px}
+
 </style></head><body>
 <h1>MP Travelboard (Fare_MasterPricerTravelBoardSearch 13_3) 호출 테스트</h1>
 <div class="bar">
@@ -46,7 +84,9 @@
  <div class="col"><b>응답 RS</b><textarea id="rs" readonly spellcheck="false"></textarea></div>
 </div>
 <h2>운임검색결과 <small id="cnt"></small></h2>
+<div class="tabs"><button class="tab on" data-t="1">옵션1 · 왕복 동시 선택</button><button class="tab" data-t="2">옵션2 · 가는 편부터 선택</button></div>
 <div id="fares"><div class="empty">호출 결과가 여기에 표시됩니다.</div></div>
+<div id="fares2" style="display:none"><div class="empty">호출 결과가 여기에 표시됩니다.</div></div>
 <script>
 const $=id=>document.getElementById(id);
 const AIRLINE={KE:'대한항공',OZ:'아시아나항공','7C':'제주항공',LJ:'진에어',TW:'티웨이항공',ZE:'이스타항공',RS:'에어서울',BX:'에어부산',
@@ -88,6 +128,7 @@ function detail(r,cur){
   return h+'</div>';
 }
 function renderFares(d){
+  DATA=d&&d.items?d:{items:[]};buildGroups();render2();
   const rows=d.items||[],cur=d.currency;
   $('cnt').textContent=rows.length?`(${rows.length}건 · 성인 1인 기준 · 세금 포함)`:'';
   if(!rows.length){$('fares').innerHTML='<div class="empty">표시할 운임 결과가 없습니다.</div>';return;}
@@ -100,11 +141,82 @@ function renderFares(d){
        ${r.seats!=null?`<div class="seat">잔여 ${r.seats}석</div>`:''}</div></div>
      <details><summary>상세 정보 보기</summary>${detail(r,cur)}</details></div>`;}).join('');
 }
+
+/* ===== 옵션2: 가는 편부터 선택 ===== */
+let DATA={items:[]},GROUPS=[],SELG=-1,PICK=-1;
+const legSeats=l=>{const a=l.segments.map(x=>parseInt(x.avl)).filter(n=>!isNaN(n));return a.length?Math.min(...a):null;};
+const dur=l=>l.duration||'';
+const stopTxt=l=>l.stops?`경유 ${l.stops}회`:'직항';
+const bagTxt=l=>l.baggage?`🧳 ${esc(l.baggage)}`:'🧳 -';
+function buildGroups(){
+  const m=new Map();
+  (DATA.items||[]).filter(r=>r.legs.length>=2).forEach(r=>{
+    const l=r.legs[0],k=l.flights+'|'+l.dep_date+'|'+l.dep_time;
+    if(!m.has(k))m.set(k,{leg:l,items:[]});m.get(k).items.push(r);});
+  GROUPS=[...m.values()];
+  GROUPS.forEach(g=>g.items.sort((a,b)=>a.price-b.price));
+  GROUPS.sort((a,b)=>a.items[0].price-b.items[0].price);
+  SELG=-1;PICK=-1;
+}
+function card2(l,price,seat,btn,badges,hint){
+  const c=l.carriers[0];
+  const bd=badges.length?`<div class="badge">${badges.map(b=>`<span class="${b[1]||''}">${b[0]}</span>`).join('')}</div>`:'';
+  const left=seat!=null&&seat<9?`<span class="left">잔여 ${seat}석</span>`:'';
+  return `<div class="c2${badges.length?'':' nb'}">${bd}<div class="c2in">
+   <div class="al"><span class="dot" style="background:${color(c)}">${esc(c)}</span>${esc(l.carriers.map(name).join(' / '))}</div>
+   <div class="tm"><b>${esc(l.dep_time)}</b><span>${esc(l.dep_airport)}</span></div>
+   <div class="ln">${esc(dur(l))}</div>
+   <div class="tm"><b>${esc(l.arr_time)}</b><span>${esc(l.arr_airport)}</span></div>
+   <div class="stp"><b>${stopTxt(l)}</b>${bagTxt(l)}</div>
+   <div class="pr"><b>${won(price,DATA.currency)}</b>${hint||''}</div>
+   <div class="sel"><button data-act="${btn[0]}" data-i="${btn[1]}">선택</button>${left}</div></div></div>`;
+}
+function mini(g,i){
+  const l=g.leg,c=l.carriers[0];
+  return `<button class="mini${i===SELG?' on':''}" data-act="out" data-i="${i}"><b>${esc(l.dep_time)} - ${esc(l.arr_time)}</b><br>
+   ${esc(l.dep_airport)} - ${esc(l.arr_airport)}<br>${esc(l.carriers.map(name).join(' / '))} · ${bagTxt(l)}<br>${stopTxt(l)} · ${esc(dur(l))}</button>`;
+}
+function render2(){
+  const box=$('fares2');
+  if(!GROUPS.length){box.innerHTML='<div class="empty">표시할 운임 결과가 없습니다.</div>';return;}
+  const cur=DATA.currency;
+  if(SELG<0){
+    box.innerHTML=`<div class="o2h"><span>가는 편부터 선택</span><small>성인 1인 기준 요금 · 세금 포함</small></div>`+
+      GROUPS.map((g,i)=>card2(g.leg,g.items[0].price,legSeats(g.leg),['out',i],i===0?[['BEST']]:[],
+        `<div class="hint">왕복 총액 기준 최저가<br>(오는 편 ${g.items.length}개 선택 가능)</div>`)).join('');
+    return;
+  }
+  const g=GROUPS[SELG],o=g.leg;
+  const right=g.items.map((r,j)=>{
+    const l=r.legs[1];
+    const diff=l.dep_airport!==o.arr_airport||l.arr_airport!==o.dep_airport;
+    const bs=[];if(j===0)bs.push(['BEST']);if(diff)bs.push(['⚠ 출/도착 다른 공항','w']);
+    return card2(l,r.price,legSeats(l),['in',j],bs,'<div class="hint">왕복 총액 (가는 편 포함)</div>');}).join('');
+  let done='';
+  if(PICK>=0){const r=g.items[PICK],i=r.legs[1];
+    done=`<div class="done">✅ <b>선택 완료</b><br>가는 편: ${esc(o.dep_date)} ${esc(o.dep_time)} ${esc(o.dep_airport)} → ${esc(o.arr_time)} ${esc(o.arr_airport)} (${esc(o.flights)}, ${esc(o.cls)})<br>
+    오는 편: ${esc(i.dep_date)} ${esc(i.dep_time)} ${esc(i.dep_airport)} → ${esc(i.arr_time)} ${esc(i.arr_airport)} (${esc(i.flights)}, ${esc(i.cls)})<br>
+    왕복 합계(성인 1인): <b>${won(r.price,cur)}</b> · Stock ${esc(r.stock)}</div>`;}
+  box.innerHTML=`<div class="two"><div class="lcol"><div class="lh">가는 편<small>${esc(o.dep_date)}(${WD[new Date(o.dep_date+'T00:00:00').getDay()]})</small><button class="reset" data-act="reset">처음으로</button></div>
+    ${GROUPS.map(mini).join('')}</div>
+    <div class="rcol"><div class="rh"><em>오는 편</em>을 선택해 주세요<small>${esc(g.items[0].legs[1].dep_date)}(${WD[new Date(g.items[0].legs[1].dep_date+'T00:00:00').getDay()]})</small></div>${right}${done}</div></div>`;
+}
+$('fares2').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const a=b.dataset.act,i=Number(b.dataset.i);
+  if(a==='out'){SELG=i;PICK=-1;}else if(a==='in'){PICK=i;}else if(a==='reset'){SELG=-1;PICK=-1;}
+  render2();
+  if(a==='in')$('fares2').querySelector('.done')?.scrollIntoView({block:'nearest',behavior:'smooth'});
+});
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===t));
+  $('fares').style.display=t.dataset.t==='1'?'':'none';$('fares2').style.display=t.dataset.t==='2'?'':'none';});
+const setBoth=h=>{$('fares').innerHTML=h;$('fares2').innerHTML=h;};
 async function loadDefault(){const d=await (await fetch('/api/default')).json();$('oid').value=d.oid;$('rq').value=d.rq;}
 $('reset').onclick=loadDefault;
 $('call').onclick=async()=>{
   const btn=$('call'),msg=$('msg');btn.disabled=true;msg.className='';msg.textContent='호출 중...';$('rs').value='';
-  $('fares').innerHTML='<div class="empty">조회 중...</div>';$('cnt').textContent='';
+  setBoth('<div class="empty">조회 중...</div>');$('cnt').textContent='';
   const t=Date.now();
   try{
     const r=await (await fetch('/api/call',{method:'POST',headers:{'Content-Type':'application/json'},
