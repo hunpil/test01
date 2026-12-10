@@ -121,67 +121,140 @@ def _fmt_dt(d, t):
     return f"{s} {t[:2]}:{t[2:4]}" if t and len(t) >= 4 else s
 
 
-def parse_fares(rs_xml):
-    """MP 응답에서 운임 검색결과 표용 행을 만든다.
+def _date(d):
+    return f"20{d[4:6]}-{d[2:4]}-{d[0:2]}" if d and len(d) == 6 else ""
 
-    반환: [{no, stock, price, legs:[{route, dep, arr, flights, cls}]}, ...]
+
+def _time(t):
+    return f"{t[:2]}:{t[2:4]}" if t and len(t) >= 4 else ""
+
+
+def _elapsed(eft):
+    """'0155' -> '1시간 55분'"""
+    if not eft or len(eft) < 4 or not eft.isdigit():
+        return ""
+    h, m = int(eft[:-2]), int(eft[-2:])
+    return (f"{h}시간 " if h else "") + (f"{m}분" if m else "") if (h or m) else ""
+
+
+def parse_fares(rs_xml):
+    """MP 응답에서 운임검색결과 화면용 데이터를 만든다.
+
+    반환: {"currency": "KRW", "items": [{no, stock, price, tax, taxes, seats, legs:[...]}]}
     한 추천(recommendation)에 항공편 조합(segmentFlightRef)이 여러 개면 조합마다 1건씩 낸다.
     """
     root = ET.fromstring(rs_xml)
     kids = lambda e, n: [c for c in e if _local(c.tag) == n]
     kid = lambda e, n: (kids(e, n) or [None])[0]
-    val = lambda e, n: (kid(e, n).text or "").strip() if kid(e, n) is not None else ""
+
+    def val(e, n):
+        c = kid(e, n) if e is not None else None
+        return (c.text or "").strip() if c is not None else ""
+
     body = next((c[0] for c in root if _local(c.tag) == "Body" and len(c)), None)
     if body is None:
-        return []
+        return {"currency": "", "items": []}
+    currency = ""
+    for cr in kids(body, "conversionRate"):
+        currency = next((val(d, "currency") for d in kids(cr, "conversionRateDetail") if val(d, "currency")), "")
 
-    # flightIndex: {segRef: {proposalRef: [flightInformation,...]}}
+    # 무료수하물: {번호: '20kg' | '2개'}
+    bags = {}
+    for sf in kids(body, "serviceFeesGrp"):
+        for g in kids(sf, "freeBagAllowanceGrp"):
+            bd = next((x for x in g.iter() if _local(x.tag) == "baggageDetails"), None)
+            num = next((x.text for x in g.iter() if _local(x.tag) == "number"), "")
+            if bd is not None:
+                a, q = val(bd, "freeAllowance"), val(bd, "quantityCode")
+                bags[num] = f"{a}kg" if q == "W" else (f"{a}개" if q == "N" else a)
+
+    # flightIndex: {segRef: {proposalRef: (총소요, [flightInformation...])}}
     flights = {}
     for fi in kids(body, "flightIndex"):
-        seg = val(kid(fi, "requestedSegmentRef"), "segRef") if kid(fi, "requestedSegmentRef") is not None else ""
+        seg = val(kid(fi, "requestedSegmentRef"), "segRef")
         for g in kids(fi, "groupOfFlights"):
             pg = kid(g, "propFlightGrDetail")
-            ref = val(kid(pg, "flightProposal"), "ref") if pg is not None and kid(pg, "flightProposal") is not None else ""
-            flights.setdefault(seg, {})[ref] = [kid(fd, "flightInformation") for fd in kids(g, "flightDetails")]
+            props = kids(pg, "flightProposal") if pg is not None else []
+            ref = val(props[0], "ref") if props else ""
+            eft = next((val(p, "ref") for p in props if val(p, "unitQualifier") == "EFT"), "")
+            flights.setdefault(seg, {})[ref] = (eft, [kid(fd, "flightInformation") for fd in kids(g, "flightDetails")])
 
-    def leg_info(infos, cls):
-        first, last = infos[0], infos[-1]
-        locs = lambda fi: [val(l, "locationId") for l in kids(fi, "location")]
-        route = [locs(infos[0])[0]] + [locs(fi)[1] for fi in infos]
-        pdt = lambda fi: kid(fi, "productDateTime")
-        arr_d = val(pdt(last), "dateOfArrival") or val(pdt(last), "dateOfDeparture")
-        nums = []
-        for fi in infos:
-            cid = kid(fi, "companyId")
-            nums.append(f"{val(cid, 'marketingCarrier')}{val(fi, 'flightOrtrainNumber')}")
-        return {"route": " - ".join(route),
-                "dep": _fmt_dt(val(pdt(first), "dateOfDeparture"), val(pdt(first), "timeOfDeparture")),
-                "arr": _fmt_dt(arr_d, val(pdt(last), "timeOfArrival")),
-                "flights": " / ".join(nums), "cls": cls}
+    def segment(fi, fare):
+        loc = kids(fi, "location")
+        pdt = kid(fi, "productDateTime")
+        cid = kid(fi, "companyId")
+        dd = val(pdt, "dateOfDeparture")
+        return {"carrier": val(cid, "marketingCarrier"), "operating": val(cid, "operatingCarrier"),
+                "flight": f"{val(cid, 'marketingCarrier')}{val(fi, 'flightOrtrainNumber')}",
+                "aircraft": val(kid(fi, "productDetail"), "equipmentType"),
+                "dep_airport": val(loc[0], "locationId"), "dep_terminal": val(loc[0], "terminal"),
+                "arr_airport": val(loc[1], "locationId"), "arr_terminal": val(loc[1], "terminal"),
+                "dep_date": _date(dd), "dep_time": _time(val(pdt, "timeOfDeparture")),
+                "arr_date": _date(val(pdt, "dateOfArrival") or dd), "arr_time": _time(val(pdt, "timeOfArrival")),
+                **fare}
 
     rows = []
     for rec in kids(body, "recommendation"):
         n = next((x.text for x in rec.iter() if _local(x.tag) == "number"), "")
         pfps = kids(rec, "paxFareProduct")
-        pfp = next((p for p in pfps if any(_local(x.tag) == "ptc" and (x.text or "") == "ADT" for x in p.iter())), pfps[0] if pfps else None)
-        stock, price, cls_by_seg = "", "", {}
+        pfp = next((p for p in pfps if any(_local(x.tag) == "ptc" and (x.text or "") == "ADT" for x in p.iter())),
+                   pfps[0] if pfps else None)
+        stock, price, tax, taxes, fares_by_seg = "", "", "", [], {}
         if pfp is not None:
             pd = kid(pfp, "paxFareDetail")
-            price = val(pd, "totalFareAmount") if pd is not None else ""
-            for c in (kids(pd, "codeShareDetails") if pd is not None else []):
-                if val(c, "transportStageQualifier") == "V":
-                    stock = val(c, "company")
+            if pd is not None:
+                price, tax = val(pd, "totalFareAmount"), val(pd, "totalTaxAmount")
+                for c in kids(pd, "codeShareDetails"):
+                    if val(c, "transportStageQualifier") == "V":
+                        stock = val(c, "company")
+            for pt in kids(pfp, "passengerTaxDetails"):
+                for t in kids(pt, "taxDetails"):
+                    taxes.append({"type": val(t, "type"), "amount": val(t, "rate")})
             for fd in kids(pfp, "fareDetails"):
                 seg = val(kid(fd, "segmentRef"), "segRef")
-                rbds = [x.text for x in fd.iter() if _local(x.tag) == "rbd" and x.text]
-                cls_by_seg[seg] = "/".join(rbds)
+                lst = []
+                for gf in kids(fd, "groupOfFares"):
+                    pi = kid(gf, "productInformation")
+                    cp = kid(pi, "cabinProduct") if pi is not None else None
+                    fpd = kid(pi, "fareProductDetail") if pi is not None else None
+                    lst.append({"cls": val(cp, "rbd"), "cabin": val(cp, "cabin"), "avl": val(cp, "avlStatus"),
+                                "fare_basis": val(fpd, "fareBasis")})
+                fares_by_seg[seg] = lst
         for sfr in kids(rec, "segmentFlightRef"):
-            refs = [val(r, "refNumber") for r in kids(sfr, "referencingDetail") if val(r, "refQualifier") == "S"]
-            legs = []
+            det = kids(sfr, "referencingDetail")
+            refs = [val(r, "refNumber") for r in det if val(r, "refQualifier") == "S"]
+            bag_refs = [val(r, "refNumber") for r in det if val(r, "refQualifier") == "B"]
+            legs, seats = [], []
             for i, ref in enumerate(refs, start=1):
-                infos = flights.get(str(i), {}).get(ref)
-                if infos:
-                    legs.append(leg_info(infos, cls_by_seg.get(str(i), "")))
+                found = flights.get(str(i), {}).get(ref)
+                if not found:
+                    continue
+                eft, infos = found
+                fl = fares_by_seg.get(str(i), [])
+                segs = [segment(fi, fl[k] if k < len(fl) else {"cls": "", "cabin": "", "avl": "", "fare_basis": ""})
+                        for k, fi in enumerate(infos)]
+                avls = [int(x["avl"]) for x in segs if x["avl"].isdigit()]
+                if avls:
+                    seats.append(min(avls))
+                bref = bag_refs[i - 1] if len(bag_refs) == len(refs) else (bag_refs[0] if bag_refs else "")
+                a, b = segs[0], segs[-1]
+                legs.append({
+                    "route": " - ".join([a["dep_airport"]] + [x["arr_airport"] for x in segs]),
+                    "dep": _fmt_dt(_ddmmyy(a["dep_date"]), a["dep_time"].replace(":", "")),
+                    "arr": _fmt_dt(_ddmmyy(b["arr_date"]), b["arr_time"].replace(":", "")),
+                    "dep_airport": a["dep_airport"], "dep_terminal": a["dep_terminal"], "dep_date": a["dep_date"], "dep_time": a["dep_time"],
+                    "arr_airport": b["arr_airport"], "arr_terminal": b["arr_terminal"], "arr_date": b["arr_date"], "arr_time": b["arr_time"],
+                    "flights": " / ".join(x["flight"] for x in segs),
+                    "cls": "/".join(x["cls"] for x in segs if x["cls"]),
+                    "duration": _elapsed(eft), "stops": len(segs) - 1,
+                    "carriers": [a["carrier"]] + [x["carrier"] for x in segs[1:] if x["carrier"] != a["carrier"]],
+                    "baggage": bags.get(bref, ""), "segments": segs})
             if legs:
-                rows.append({"no": n, "stock": stock, "price": price, "legs": legs})
-    return rows
+                rows.append({"no": n, "stock": stock, "price": price, "tax": tax, "taxes": taxes,
+                             "seats": min(seats) if seats else None, "legs": legs})
+    return {"currency": currency, "items": rows}
+
+
+def _ddmmyy(iso):
+    """'2027-02-25' -> '250227'"""
+    return f"{iso[8:10]}{iso[5:7]}{iso[2:4]}" if iso else ""

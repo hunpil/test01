@@ -1,18 +1,39 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><title>MP Travelboard 테스트</title>
 <style>
+ *{box-sizing:border-box}
  body{font-family:system-ui,"Malgun Gothic",sans-serif;margin:16px;background:#f5f6f8;color:#222}
  h1{font-size:18px;margin:0 0 8px} .bar{display:flex;gap:12px;align-items:center;margin:8px 0}
  .cols{display:flex;gap:12px} .col{flex:1;display:flex;flex-direction:column;min-width:0}
- textarea{flex:none;height:50vh;min-height:320px;box-sizing:border-box;width:100%;font:12px/1.4 Consolas,monospace;padding:8px;border:1px solid #bbb;border-radius:4px;white-space:pre;overflow:auto}
+ textarea{flex:none;height:50vh;min-height:320px;width:100%;font:12px/1.4 Consolas,monospace;padding:8px;border:1px solid #bbb;border-radius:4px;white-space:pre;overflow:auto}
  button{padding:7px 18px;font-size:14px;cursor:pointer} input{padding:5px;width:110px}
- h2{font-size:15px;margin:16px 0 6px}
- #fares{max-height:50vh;overflow:auto;background:#fff;border:1px solid #bbb;border-radius:4px}
- table{border-collapse:collapse;width:100%;font-size:13px}
- th,td{border-bottom:1px solid #e3e3e3;padding:5px 8px;text-align:left;white-space:nowrap}
- th{position:sticky;top:0;background:#2f3b52;color:#fff} td.num{text-align:right}
- tr.grp td{border-top:2px solid #9aa5b8} #nores{padding:10px;color:#777}
  #msg{font-size:13px;color:#555} #msg.err{color:#c0262d}
+ h2{font-size:17px;margin:22px 0 10px} h2 small{font-weight:normal;color:#777;font-size:13px}
+ #fares{max-width:860px}
+ .empty{padding:24px;color:#888;background:#fff;border:1px dashed #ccc;border-radius:14px;text-align:center}
+ .card{background:#fff;border:1px solid #e1e3e8;border-radius:16px;padding:16px 20px 10px;margin-bottom:14px}
+ .card:first-child{background:#f1f3f8}
+ .card .title{font-size:17px;font-weight:700;margin-bottom:10px}
+ .body{display:flex;gap:16px} .legs{flex:1;min-width:0}
+ .leg{display:flex;align-items:center;gap:14px;padding:7px 0}
+ .logo{flex:none;width:44px;height:44px;border-radius:9px;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
+ .pt{width:88px;text-align:center;flex:none}
+ .pt b{display:block;font-size:20px;font-weight:700;line-height:1.15} .pt span{font-size:13px;color:#777}
+ .pt i{font-style:normal;font-size:11px;color:#c0262d;vertical-align:super}
+ .mid{flex:1;text-align:center;position:relative;color:#888;font-size:13px;min-width:120px}
+ .mid:before{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid #ccc;z-index:0}
+ .mid em{font-style:normal;position:relative;z-index:1;background:#fff;padding:0 8px}
+ .card:first-child .mid em{background:#f1f3f8}
+ .mid .cls{display:inline-block;margin-left:4px;padding:0 6px;border-radius:8px;background:#e9edf5;color:#44506a;font-size:11px;font-weight:600}
+ .bag{flex:none;width:64px;font-size:13px;color:#444;text-align:left}
+ .price{flex:none;width:210px;text-align:right;display:flex;flex-direction:column;justify-content:center;gap:6px}
+ .price .lbl{font-size:13px;color:#555} .price .amt{font-size:27px;font-weight:800;letter-spacing:-.5px}
+ .price .stock{font-size:12px;color:#2a5db0;background:#eaf1fc;border-radius:12px;padding:3px 10px;align-self:flex-end}
+ .price .seat{font-size:13px;color:#c0262d}
+ details{margin-top:4px;border-top:1px solid #eee} summary{cursor:pointer;padding:8px 0;font-size:14px;color:#444}
+ .det{font-size:12.5px;padding:2px 0 10px} .det table{border-collapse:collapse;width:100%;margin:4px 0 10px}
+ .det th,.det td{border-bottom:1px solid #eee;padding:4px 8px;text-align:left;white-space:nowrap} .det th{background:#f3f5f9;color:#555;font-weight:600}
+ .det h4{margin:8px 0 2px;font-size:13px}
 </style></head><body>
 <h1>MP Travelboard (Fare_MasterPricerTravelBoardSearch 13_3) 호출 테스트</h1>
 <div class="bar">
@@ -24,32 +45,73 @@
  <div class="col"><b>요청 RQ</b><textarea id="rq" spellcheck="false"></textarea></div>
  <div class="col"><b>응답 RS</b><textarea id="rs" readonly spellcheck="false"></textarea></div>
 </div>
-<h2>운임검색결과 <span id="cnt" style="font-weight:normal;color:#666"></span></h2>
-<div id="fares"><div id="nores">호출 결과가 여기에 표시됩니다.</div></div>
+<h2>운임검색결과 <small id="cnt"></small></h2>
+<div id="fares"><div class="empty">호출 결과가 여기에 표시됩니다.</div></div>
 <script>
 const $=id=>document.getElementById(id);
+const AIRLINE={KE:'대한항공',OZ:'아시아나항공','7C':'제주항공',LJ:'진에어',TW:'티웨이항공',ZE:'이스타항공',RS:'에어서울',BX:'에어부산',
+ YP:'에어프레미아',H1:'한에어',JL:'일본항공',NH:'전일본공수',MM:'피치항공',GK:'젯스타재팬',MU:'중국동방항공',FM:'상하이항공',CA:'중국국제항공',
+ CZ:'중국남방항공',SC:'산동항공',VJ:'비엣젯항공',VN:'베트남항공',WE:'타이스마일',SQ:'싱가포르항공',TG:'타이항공',CX:'캐세이퍼시픽',BR:'에바항공',CI:'중화항공'};
+const COLORS=['#e8590c','#1c7ed6','#2f9e44','#9c36b5','#c2255c','#0c8599','#e67700','#495057','#d6336c','#364fc7'];
+const color=c=>COLORS[[...c].reduce((a,x)=>a+x.charCodeAt(0),0)%COLORS.length];
+const name=c=>AIRLINE[c]||c;
+const esc=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const won=(n,cur)=>Number(n).toLocaleString()+(cur==='KRW'||!cur?'원':' '+cur);
+const WD=['일','월','화','수','목','금','토'];
+const md=iso=>{if(!iso)return'';const d=new Date(iso+'T00:00:00');return `${d.getMonth()+1}/${d.getDate()}(${WD[d.getDay()]})`;};
+const ap=(a,t)=>esc(a)+(t?' T'+esc(t):'');
+
+function leg(l){
+  const next=l.arr_date&&l.dep_date&&l.arr_date>l.dep_date?`<i>+${Math.round((new Date(l.arr_date)-new Date(l.dep_date))/864e5)}</i>`:'';
+  const stop=l.stops?`경유 ${l.stops}회`:'직항';
+  const via=l.stops?` <span title="${esc(l.route)}">(${esc(l.route.split(' - ').slice(1,-1).join(', '))})</span>`:'';
+  const c=l.carriers[0];
+  return `<div class="leg"><div class="logo" style="background:${color(c)}" title="${esc(name(c))}">${esc(c)}</div>
+   <div class="pt"><b>${esc(l.dep_time)}</b><span>${ap(l.dep_airport,l.dep_terminal)}</span><br><span>${md(l.dep_date)}</span></div>
+   <div class="mid"><em>${esc(l.duration)} ${stop}${via}<span class="cls">${esc(l.cls)}</span></em></div>
+   <div class="pt"><b>${esc(l.arr_time)}${next}</b><span>${ap(l.arr_airport,l.arr_terminal)}</span><br><span>${md(l.arr_date)}</span></div>
+   <div class="bag">🧳 ${esc(l.baggage||'-')}</div></div>`;
+}
+function detail(r,cur){
+  let h='<div class="det">';
+  r.legs.forEach((l,i)=>{
+    h+=`<h4>${i?'오는 편':'가는 편'} ${esc(l.route)}</h4><table><tr><th>편명</th><th>기종</th><th>출발</th><th>도착</th><th>BKG-CLS</th><th>Fare Basis</th><th>잔여석</th></tr>`;
+    l.segments.forEach(s=>{h+=`<tr><td>${esc(s.flight)}${s.operating&&s.operating!==s.carrier?` (운항 ${esc(s.operating)})`:''}</td><td>${esc(s.aircraft)}</td>
+      <td>${esc(s.dep_date)} ${esc(s.dep_time)} ${ap(s.dep_airport,s.dep_terminal)}</td><td>${esc(s.arr_date)} ${esc(s.arr_time)} ${ap(s.arr_airport,s.arr_terminal)}</td>
+      <td>${esc(s.cls)}${s.cabin?` (${esc(s.cabin)})`:''}</td><td>${esc(s.fare_basis)}</td><td>${esc(s.avl)}</td></tr>`;});
+    h+='</table>';
+  });
+  const fare=Number(r.price)-Number(r.tax||0);
+  h+=`<h4>요금 구성 (성인 1인)</h4><table><tr><th>운임</th><th>세금/수수료</th><th>합계</th><th>Stock</th></tr>
+   <tr><td>${won(fare,cur)}</td><td>${won(r.tax||0,cur)}</td><td>${won(r.price,cur)}</td><td>${esc(r.stock)} (${esc(name(r.stock))})</td></tr></table>`;
+  if(r.taxes.length)h+='<div>세금 내역: '+r.taxes.map(t=>`${esc(t.type)} ${Number(t.amount).toLocaleString()}`).join(' · ')+'</div>';
+  return h+'</div>';
+}
+function renderFares(d){
+  const rows=d.items||[],cur=d.currency;
+  $('cnt').textContent=rows.length?`(${rows.length}건 · 성인 1인 기준 · 세금 포함)`:'';
+  if(!rows.length){$('fares').innerHTML='<div class="empty">표시할 운임 결과가 없습니다.</div>';return;}
+  $('fares').innerHTML=rows.map(r=>{
+    const names=[...new Set(r.legs.map(l=>name(l.carriers[0])))].join(' & ');
+    return `<div class="card"><div class="title">${esc(names)}</div>
+     <div class="body"><div class="legs">${r.legs.map(leg).join('')}</div>
+      <div class="price"><div><span class="lbl">성인</span> <span class="amt">${won(r.price,cur)}</span></div>
+       <div class="stock">Stock ${esc(r.stock)} · ${esc(name(r.stock))}</div>
+       ${r.seats!=null?`<div class="seat">잔여 ${r.seats}석</div>`:''}</div></div>
+     <details><summary>상세 정보 보기</summary>${detail(r,cur)}</details></div>`;}).join('');
+}
 async function loadDefault(){const d=await (await fetch('/api/default')).json();$('oid').value=d.oid;$('rq').value=d.rq;}
 $('reset').onclick=loadDefault;
-const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function renderFares(rows){
-  $('cnt').textContent=rows.length?`(${rows.length}건)`:'';
-  if(!rows.length){$('fares').innerHTML='<div id="nores">표시할 운임 결과가 없습니다.</div>';return;}
-  let h='<table><thead><tr><th>Stock항공사</th><th>출발도시 - 도착도시</th><th>출발일정</th><th>도착일정</th><th>BKG-CLS</th><th>편명</th><th>성인 판매가격</th></tr></thead><tbody>';
-  rows.forEach(r=>{r.legs.forEach((l,i)=>{
-    h+=`<tr class="${i?'':'grp'}">`+(i?'<td></td>':`<td>${esc(r.stock)}</td>`)+
-      `<td>${esc(l.route)}</td><td>${esc(l.dep)}</td><td>${esc(l.arr)}</td><td>${esc(l.cls)}</td><td>${esc(l.flights)}</td>`+
-      (i?'<td></td>':`<td class="num">${Number(r.price).toLocaleString()}</td>`)+'</tr>';});});
-  $('fares').innerHTML=h+'</tbody></table>';
-}
 $('call').onclick=async()=>{
-  const btn=$('call'),msg=$('msg');btn.disabled=true;msg.className='';msg.textContent='호출 중...';$('rs').value='';renderFares([]);
+  const btn=$('call'),msg=$('msg');btn.disabled=true;msg.className='';msg.textContent='호출 중...';$('rs').value='';
+  $('fares').innerHTML='<div class="empty">조회 중...</div>';$('cnt').textContent='';
   const t=Date.now();
   try{
     const r=await (await fetch('/api/call',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({oid:$('oid').value.trim(),rq:$('rq').value})})).json();
-    if(r.error){msg.className='err';msg.textContent=r.error;}
-    else{$('rs').value=r.rs;renderFares(r.fares||[]);msg.textContent=`HTTP ${r.status} / ${((Date.now()-t)/1000).toFixed(1)}s`;if(r.status!==200)msg.className='err';}
-  }catch(e){msg.className='err';msg.textContent='호출 실패: '+e;}
+    if(r.error){msg.className='err';msg.textContent=r.error;renderFares({});}
+    else{$('rs').value=r.rs;renderFares(r.fares||{});msg.textContent=`HTTP ${r.status} / ${((Date.now()-t)/1000).toFixed(1)}s`;if(r.status!==200)msg.className='err';}
+  }catch(e){msg.className='err';msg.textContent='호출 실패: '+e;renderFares({});}
   btn.disabled=false;
 };
 loadDefault();

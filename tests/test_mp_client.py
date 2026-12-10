@@ -44,16 +44,17 @@ SAMPLE_RS = (
 
 class ParseFares(unittest.TestCase):
     def test_parse(self):
-        rows = mp_client.parse_fares(SAMPLE_RS)
+        rows = mp_client.parse_fares(SAMPLE_RS)["items"]
         self.assertEqual(len(rows), 1)
         r = rows[0]
         self.assertEqual((r["stock"], r["price"]), ("KE", "351500"))
-        self.assertEqual(r["legs"][0], {"route": "ICN - KIX", "dep": "2027-02-25 09:00",
-                                        "arr": "2027-02-25 11:00", "flights": "KE723", "cls": "Y"})
+        leg = r["legs"][0]
+        self.assertEqual((leg["route"], leg["dep"], leg["arr"], leg["flights"], leg["cls"], leg["stops"]),
+                         ("ICN - KIX", "2027-02-25 09:00", "2027-02-25 11:00", "KE723", "Y", 0))
 
     def test_fault_gives_empty(self):
         fault = '<s:Envelope xmlns:s="x"><s:Body><s:Fault><faultcode>c</faultcode></s:Fault></s:Body></s:Envelope>'
-        self.assertEqual(mp_client.parse_fares(fault), [])
+        self.assertEqual(mp_client.parse_fares(fault)["items"], [])
 
 
 if __name__ == "__main__":

@@ -55,7 +55,7 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 fares = mp_client.parse_fares(rs)
             except Exception:  # 오류 응답 등 표로 만들 수 없는 경우
-                fares = []
+                fares = {"currency": "", "items": []}
             self._send(200, json.dumps({"status": status, "rs": pretty(rs), "fares": fares}, ensure_ascii=False))
         except Exception as e:  # 사용자에게 원인을 그대로 보여준다
             self._send(200, json.dumps({"status": 0, "error": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
