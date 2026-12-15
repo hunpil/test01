@@ -4,7 +4,7 @@
 실행:  AMADEUS_PWD_B64=<Base64 비밀번호> python mp_tester/server.py  ->  http://127.0.0.1:8080
 비밀번호는 서버 환경변수로만 보관하며 브라우저로 내려가지 않는다.
 """
-import json, os, sys, re
+import json, os, sys, re, time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.dom import minidom
@@ -56,7 +56,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, f.read(), "text/html; charset=utf-8")
         elif self.path == "/api/default":
             self._send(200, json.dumps({"oid": mp_client.DEFAULT_OID,
-                                         "rq": pretty(mp_client.build_default_rq())}, ensure_ascii=False))
+                                         "rq": pretty(mp_client.build_default_rq(user=USER))}, ensure_ascii=False))
         else:
             self._send(404, json.dumps({"error": "not found"}))
 
@@ -69,13 +69,19 @@ class Handler(BaseHTTPRequestHandler):
             if not PWD:
                 raise RuntimeError("서버에 AMADEUS_PWD_B64 환경변수가 설정되지 않았습니다.")
             oid = req.get("oid") or mp_client.DEFAULT_OID
-            status, rs = mp_client.call_mp(req["rq"], oid, USER, PWD)
-            save_log(oid, req["rq"], pretty(rs))
+            t0 = time.perf_counter()
+            status, rs, net = mp_client.call_mp(req["rq"], oid, USER, PWD)
+            t1 = time.perf_counter()  # t0~t1: Amadeus 호출(전송+대기+수신)
+            rs_pretty = pretty(rs)
+            save_log(oid, req["rq"], rs_pretty)
             try:
                 fares = mp_client.parse_fares(rs)
             except Exception:  # 오류 응답 등 표로 만들 수 없는 경우
-                fares = {"currency": "", "items": []}
-            self._send(200, json.dumps({"status": status, "rs": pretty(rs), "fares": fares}, ensure_ascii=False))
+                fares = {"currency": "", "items": [], "ow": []}
+            mix = mp_client.combine_oneways(fares, float(req.get("mix") or 0) / 100)
+            t2 = time.perf_counter()  # t1~t2: 서버 후처리(XML 정리, 로그 저장, 파싱, 결합)
+            timing = dict(net, amadeus_ms=round((t1 - t0) * 1000), server_ms=round((t2 - t1) * 1000))
+            self._send(200, json.dumps({"status": status, "rs": rs_pretty, "fares": fares, "mix": mix, "timing": timing}, ensure_ascii=False))
         except Exception as e:  # 사용자에게 원인을 그대로 보여준다
             self._send(200, json.dumps({"status": 0, "error": f"{type(e).__name__}: {e}"}, ensure_ascii=False))
 

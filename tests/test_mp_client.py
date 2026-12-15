@@ -13,15 +13,66 @@ class DefaultRq(unittest.TestCase):
             self.assertIn(s, rq)
         self.assertEqual(rq.count("<itinerary>"), 2)  # 왕복
 
-    def test_inject_session_replaces(self):
-        out = mp_client.inject_session(mp_client.build_default_rq(), "SID", 2, "TOK")
-        self.assertIn("<wbs:SessionId>SID</wbs:SessionId>", out)
-        self.assertEqual(out.count("Session>"), 2)  # 열고 닫는 태그 1쌍만
+    def test_inject_header_replaces(self):
+        out = mp_client.inject_header(mp_client.build_default_rq(), "<X>1</X>")
+        self.assertIn("<X>1</X>", out)
+        self.assertNotIn("UsernameToken", out)
+        self.assertEqual(out.count("<soapenv:Header>"), 1)
         ET.fromstring(out)
 
-    def test_inject_session_adds_when_missing(self):
-        rq = ('<e:Envelope xmlns:e="x" xmlns:wbs="y"><e:Header></e:Header><e:Body/></e:Envelope>')
-        self.assertIn("<wbs:SecurityToken>T</wbs:SecurityToken>", mp_client.inject_session(rq, "S", 2, "T"))
+    def test_inject_header_adds_when_missing(self):
+        out = mp_client.inject_header('<e:Envelope xmlns:e="x"><e:Body/></e:Envelope>', "<X/>")
+        self.assertIn("<e:Header><X/></e:Header>", out)
+        ET.fromstring(out)
+
+    def test_header4_stateless_and_version(self):
+        rq = mp_client.build_default_rq()
+        ET.fromstring(rq)
+        self.assertIn('xmlns="http://xml.amadeus.com/FMPTBQ_24_1_1A"', rq)
+        for s in ("UsernameToken", "PasswordDigest", "add:MessageID", 'PseudoCityCode="SELK13800"', "WSTOPIBE"):
+            self.assertIn(s, rq)
+        for s in ("Session", "Security_Authenticate", "wbs:"):
+            self.assertNotIn(s, rq)
+        self.assertIn("/1ASIWIBETOP", mp_client.ENDPOINT)
+        self.assertEqual(mp_client.MP_ACTION, "FMPTBQ_24_1_1A")
+
+    def test_password_digest(self):
+        import base64, hashlib
+        pw = base64.b64encode(b"secret").decode()
+        nonce, created = b"0123456789abcdef", "2026-12-15T01:02:03Z"
+        exp = base64.b64encode(hashlib.sha1(nonce + created.encode() + hashlib.sha1(b"secret").digest()).digest()).decode()
+        self.assertEqual(mp_client.password_digest(pw, nonce, created), exp)
+
+
+    def test_default_rq_mtk(self):
+        rq = mp_client.build_default_rq()
+        self.assertIn("<priceType>MTK</priceType>", rq)
+        for t in ("RT", "OWO", "OWI"):
+            self.assertIn(f"<typeOfUnit>{t}</typeOfUnit>", rq)
+        self.assertIn("<numberOfUnits>150</numberOfUnits><typeOfUnit>RT</typeOfUnit>", rq)
+        self.assertIn("<numberOfUnits>50</numberOfUnits><typeOfUnit>OWO</typeOfUnit>", rq)
+
+    def test_combine_oneways(self):
+        def leg(c, f):
+            return {"carriers": [c], "flights": f, "dep_date": "d", "dep_time": "t"}
+
+        def ow(seg, c, f, price):
+            return {"no": f, "stock": c, "price": str(price), "tax": "1000", "taxes": [], "seats": 5, "seg": seg,
+                    "legs": [leg(c, f)]}
+        rt = [{"no": str(i), "stock": "KE", "price": "100", "tax": "0", "taxes": [], "seats": None,
+               "legs": [leg("KE", f"KE{i}"), leg("KE", f"KE{i}b")]} for i in range(8)]
+        fares = {"items": rt, "ow": [ow(1, "KE", "KE1", 50), ow(1, "7C", "7C1", 40), ow(2, "KE", "KE2", 60),
+                                     ow(2, "7C", "7C2", 45), ow(2, "LJ", "LJ2", 30)]}
+        info = mp_client.combine_oneways(fares, 0.2)
+        # 8건의 20% -> 결합 2건 (전체 10건 중 2건)
+        self.assertEqual((info["added"], info["total"], info["mixed"]), (2, 10, 2))
+        added = fares["items"][-2:]
+        self.assertTrue(all(i["mixed"] and i["combined"] for i in added))
+        self.assertEqual(added[0]["price"], "70")  # 7C1(40)+LJ2(30) 가장 저렴한 서로 다른 항공사 조합
+        self.assertNotIn("ow", fares)
+        # 비율 0이거나 편도 없으면 추가 없음
+        self.assertEqual(mp_client.combine_oneways({"items": rt, "ow": []}, 0.2)["added"], 0)
+        self.assertEqual(mp_client.combine_oneways({"items": rt, "ow": [ow(1, "KE", "a", 1)]}, 0)["added"], 0)
 
 
 SAMPLE_RS = (
