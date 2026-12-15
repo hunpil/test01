@@ -4,7 +4,8 @@
 실행:  AMADEUS_PWD_B64=<Base64 비밀번호> python mp_tester/server.py  ->  http://127.0.0.1:8080
 비밀번호는 서버 환경변수로만 보관하며 브라우저로 내려가지 않는다.
 """
-import json, os, sys
+import json, os, sys, re
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.dom import minidom
 
@@ -12,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mp_client
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
+LOG_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "logs", "webservice")
 PWD = os.environ.get("AMADEUS_PWD_B64", "")
 USER = os.environ.get("AMADEUS_USER", mp_client.DEFAULT_USER)
 
@@ -22,6 +24,21 @@ def pretty(xml):
         return "\n".join(l for l in out.splitlines() if l.strip())
     except Exception:
         return xml
+
+
+WS_NAME = "Fare_MasterPricerTravelBoardSearch"
+
+
+def save_log(oid, rq, rs, ws=WS_NAME):
+    """호출할 때마다 RQ/RS를 logs/webservice 에 별도 파일로 저장한다 (비밀번호는 RQ/RS에 없음)."""
+    try:
+        os.makedirs(LOG_DIR, exist_ok=True)
+        base = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3] + "_" + re.sub(r"\W", "", oid or "") + "_" + ws
+        for kind, body in (("RQ", rq), ("RS", rs)):
+            with open(os.path.join(LOG_DIR, f"{base}_{kind}.xml"), "w", encoding="utf-8") as f:
+                f.write(body or "")
+    except Exception as e:
+        sys.stderr.write(f"로그 저장 실패: {e}\n")
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -51,7 +68,9 @@ class Handler(BaseHTTPRequestHandler):
             req = json.loads(self.rfile.read(n).decode("utf-8"))
             if not PWD:
                 raise RuntimeError("서버에 AMADEUS_PWD_B64 환경변수가 설정되지 않았습니다.")
-            status, rs = mp_client.call_mp(req["rq"], req.get("oid") or mp_client.DEFAULT_OID, USER, PWD)
+            oid = req.get("oid") or mp_client.DEFAULT_OID
+            status, rs = mp_client.call_mp(req["rq"], oid, USER, PWD)
+            save_log(oid, req["rq"], pretty(rs))
             try:
                 fares = mp_client.parse_fares(rs)
             except Exception:  # 오류 응답 등 표로 만들 수 없는 경우
